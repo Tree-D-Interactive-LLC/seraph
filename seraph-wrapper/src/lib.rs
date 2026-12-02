@@ -1658,9 +1658,9 @@ impl Store {
         if rc == 0 { Ok(()) } else { Err(last_error()) }
     }
 
-    /// Weight of the commit-time seed term (default 0.6; `0.0` disables it).
-    /// Runtime only: parents are stored on frames, so no migration is involved.
-    #[deprecated(since = "0.4.0", note = "use Store::set_tuning (commit.seed_term)")]
+    /// No effect: the seed term is removed, and a frame's parent is chosen by
+    /// cosine alone.
+    #[deprecated(note = "the seed term is removed; a frame's parent is chosen by cosine alone")]
     pub fn set_seed_term(&mut self, beta: f32) -> Result<(), Error> {
         let rc = unsafe { seraph_store_set_seed_term(self.handle, beta) };
         if rc == 0 { Ok(()) } else { Err(last_error()) }
@@ -3185,9 +3185,10 @@ const SERAPH_E_BATCH_INCOMPLETE: i32 = -9;
 
 const PUT_HAS_OCCURRED_AT: u32 = 1;
 const PUT_PROMOTE: u32 = 2;
-const PUT_NO_SEED_TERM: u32 = 4;
 const SEARCH_INCLUDE_SUPERSEDED: u32 = 1;
 const SEARCH_TRACE: u32 = 2;
+const SEARCH_CONFINED: u32 = 4;
+const SEARCH_DOORMEDIATED: u32 = 8;
 const TIME_HAS_OCCURRED_AFTER: u32 = 0x10;
 const TIME_HAS_OCCURRED_BEFORE: u32 = 0x20;
 const TIME_HAS_COMMITTED_AFTER: u32 = 0x40;
@@ -3206,7 +3207,6 @@ const STRAND_INCLUDE_SUPERSEDED: u32 = 1;
 const STRAND_HAS_AS_OF: u32 = 2;
 const OPEN_READ_ONLY: u32 = 1;
 const OPEN_ALLOW_CROSS_CUSTOMER_WRITE: u32 = 2;
-const MIGRATE_NO_SEED_TERM: u32 = 1;
 const TUNING_DOOR_INDEX: u32 = 1;
 const TUNING_ADJACENCY: u32 = 2;
 const TUNING_SIM_EDGE_ROUTING: u32 = 4;
@@ -3557,7 +3557,8 @@ pub struct PutOptions {
     pub occurred_at: Option<i64>,
     /// Place the frame inside this region: a frame id or a seed label.
     pub within: Option<String>,
-    /// `false` takes the raw-cosine parent for this frame.
+    /// Ignored: the seed term is removed.
+    #[deprecated(note = "the seed term is removed; a frame's parent is chosen by cosine alone")]
     pub seed_term: bool,
     /// Promote the frame to an eigenframe at once.
     pub promote: bool,
@@ -3566,6 +3567,7 @@ pub struct PutOptions {
 }
 
 impl Default for PutOptions {
+    #[allow(deprecated)]
     fn default() -> Self {
         PutOptions {
             metadata: serde_json::Map::new(),
@@ -3599,7 +3601,6 @@ impl PutOptions {
         let mut flags = 0;
         if self.occurred_at.is_some() { flags |= PUT_HAS_OCCURRED_AT; }
         if self.promote { flags |= PUT_PROMOTE; }
-        if !self.seed_term { flags |= PUT_NO_SEED_TERM; }
         let raw = FfiPutOptions {
             struct_size: struct_size::<FfiPutOptions>(),
             flags,
@@ -3661,6 +3662,12 @@ pub struct SearchOptions<'w> {
     pub max_visits: Option<usize>,
     /// Per-call beam width (at least 1); `None` = the store's tuning.
     pub beam: Option<usize>,
+    /// Confined (structural) reach: descend child edges only, excluding
+    /// similarity edges, so the walk stays inside the entry doors' subtrees.
+    pub confined: bool,
+    /// Door-mediated (K₂) ranking instead of raw cosine. With `confined` this is
+    /// structural-analogy (structure-mapping) retrieval; alone, door-mediated region.
+    pub door_mediated: bool,
 }
 
 impl Default for SearchOptions<'_> {
@@ -3676,6 +3683,8 @@ impl Default for SearchOptions<'_> {
             trace: false,
             max_visits: None,
             beam: None,
+            confined: false,
+            door_mediated: false,
         }
     }
 }
@@ -4048,7 +4057,8 @@ pub struct SearchTuning {
 pub struct CommitTuning {
     pub ceiling_slack: f32,
     pub ceiling_margin: f32,
-    /// Weight of the seed term in parent choice; `0` disables it.
+    /// Ignored, and always 0 when read: the seed term is removed.
+    #[deprecated(note = "the seed term is removed; a frame's parent is chosen by cosine alone")]
     pub seed_term: f32,
     pub sim_edge_policy: SimEdgePolicy,
 }
@@ -4075,6 +4085,7 @@ impl Tuning {
         raw
     }
 
+    #[allow(deprecated)]
     fn from_ffi(c: &FfiTuning) -> Result<Tuning, Error> {
         let mode = match c.search_mode {
             0 => SearchMode::Stream,
@@ -4108,7 +4119,7 @@ impl Tuning {
             commit: CommitTuning {
                 ceiling_slack: c.commit_ceiling_slack,
                 ceiling_margin: c.commit_ceiling_margin,
-                seed_term: c.seed_term,
+                seed_term: 0.0,
                 sim_edge_policy: SimEdgePolicy {
                     routing: c.flags & TUNING_SIM_EDGE_ROUTING != 0,
                     parent: c.flags & TUNING_SIM_EDGE_PARENT != 0,
@@ -4153,7 +4164,7 @@ impl Tuning {
             eigen_gpu_min: s.eigen_gpu_min,
             commit_ceiling_slack: c.ceiling_slack,
             commit_ceiling_margin: c.ceiling_margin,
-            seed_term: c.seed_term,
+            seed_term: 0.0,
             sim_edge_occlusion: c.sim_edge_policy.occlusion,
             sim_edge_pool: c.sim_edge_policy.pool,
         }
@@ -4207,11 +4218,13 @@ pub struct MigrateOptions {
     pub config: Option<StoreConfig>,
     /// Seeds created on the destination before the first frame: (label, embedding, metadata).
     pub seeds: Vec<(String, Vec<f32>, serde_json::Map<String, serde_json::Value>)>,
-    /// `false` takes raw-cosine parents for the whole migration.
+    /// Ignored: the seed term is removed.
+    #[deprecated(note = "the seed term is removed; a frame's parent is chosen by cosine alone")]
     pub seed_term: bool,
 }
 
 impl Default for MigrateOptions {
+    #[allow(deprecated)]
     fn default() -> Self {
         MigrateOptions { config: None, seeds: Vec::new(), seed_term: true }
     }
@@ -4446,6 +4459,8 @@ impl Store {
         let mut flags = time_flags;
         if options.include_superseded { flags |= SEARCH_INCLUDE_SUPERSEDED; }
         if options.trace { flags |= SEARCH_TRACE; }
+        if options.confined { flags |= SEARCH_CONFINED; }
+        if options.door_mediated { flags |= SEARCH_DOORMEDIATED; }
         let raw = FfiSearchOptions {
             struct_size: struct_size::<FfiSearchOptions>(),
             flags,
@@ -4665,7 +4680,7 @@ pub fn migrate_store_with(
     };
     let raw = FfiMigrateOptions {
         struct_size: struct_size::<FfiMigrateOptions>(),
-        flags: if options.seed_term { 0 } else { MIGRATE_NO_SEED_TERM },
+        flags: 0,
         config_json: c_ptr(&config),
         seeds_json: c_ptr(&seeds),
     };

@@ -598,7 +598,7 @@ seraph_store_close(store);
 
 ### `seraph_put`
 
-Ingest content with a pre-computed embedding. Options set its metadata, when the content happened (`occurred_at`), a region to place it in (`within`), whether the seed term chooses its parent, and whether it becomes a door at once (`promote`), in any combination.
+Ingest content with a pre-computed embedding. Options set its metadata, when the content happened (`occurred_at`), a region to place it in (`within`), and whether it becomes a door at once (`promote`), in any combination.
 
 ```c
 int seraph_put(
@@ -678,7 +678,7 @@ seraph_string_free(fid);
 
 ### `seraph_put_batch`
 
-Bulk ingest. Each item carries the options `put` takes (metadata, event time, region, seed term, promotion) and is placed against the live store, so an item may attach to an earlier item of the same batch and the result is identical to calling `put` in a loop at a fraction of the cost. Insertion order shapes the tree, so order the batch meaningfully. Every item is checked before the first is committed; a batch that stops partway reports the frames it committed. The store stays buffered until it is synced or closed.
+Bulk ingest. Each item carries the options `put` takes (metadata, event time, region, promotion) and is placed against the live store, so an item may attach to an earlier item of the same batch and the result is identical to calling `put` in a loop at a fraction of the cost. Insertion order shapes the tree, so order the batch meaningfully. Every item is checked before the first is committed; a batch that stops partway reports the frames it committed. The store stays buffered until it is synced or closed.
 
 ```c
 int seraph_put_batch(
@@ -695,7 +695,7 @@ int seraph_put_batch(
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `store` | `SeraphStoreHandle*` | yes | Store handle. |
-| `items` | `const SeraphPutItem*` | yes | Items: `(content, embedding)`, `(content, embedding, metadata)`, or mappings with `content`, `embedding` and optional `metadata`, `occurred_at`, `within`, `seed_term`, `promote`. |
+| `items` | `const SeraphPutItem*` | yes | Items: `(content, embedding)`, `(content, embedding, metadata)`, or mappings with `content`, `embedding` and optional `metadata`, `occurred_at`, `within`, `promote`. |
 | `count` | `size_t` | yes | Number of items. |
 | `dim` | `size_t` | yes | Length of the vector argument; must equal the store dimension. |
 | `out_ids_json` | `char**` | yes | Out: ids json. |
@@ -749,7 +749,7 @@ char* seraph_store_markers(void* handle, const char* kind);
 
 ### `seraph_search`
 
-Search for the frames that best answer a query: a query vector, or text encoded with the store's model. Options limit which frames may fill a result slot (superseded frames, a window on when the content happened, a window on when it was committed, a region), warp the query, order the selected hits, and return the visits made. A `committed` window's end reads the store as it stood then.
+Search for the frames that best answer a query: a query vector, or text encoded with the store's model. Options limit which frames may fill a result slot (superseded frames, a window on when the content happened, a window on when it was committed, a region), warp the query, choose how results are reached and ranked, order the selected hits, and return the visits made. A `committed` window's end reads the store as it stood then.
 
 ```c
 int seraph_search(
@@ -1033,7 +1033,7 @@ seraph_store_get_embedding_into(store, fid, buf, 1024, &written);
 
 ### `seraph_store_quantize_query`
 
-The query vector exactly as the store scores it: the embedding after a round trip through the store's vector precision. Use it to reproduce scores outside the engine.
+A vector as the store would hold it: the embedding after a round trip through the store's vector precision. Use it to see what a frame's stored vector will be.
 
 ```c
 int seraph_store_quantize_query(

@@ -381,12 +381,12 @@ Instance API: `.slots` (getter, `list[int]`), `.contains(slot) -> bool`,
 
 ## Ingestion
 
-### `store.put(content, embedding, seed_term=True, *, metadata=None, occurred_at=None, within=None, promote=False)`
+### `store.put(content, embedding, seed_term=None, *, metadata=None, occurred_at=None, within=None, promote=False)`
 
-Ingest content with a pre-computed embedding. Options set its metadata, when the content happened (`occurred_at`), a region to place it in (`within`), whether the seed term chooses its parent, and whether it becomes a door at once (`promote`), in any combination.
+Ingest content with a pre-computed embedding. Options set its metadata, when the content happened (`occurred_at`), a region to place it in (`within`), and whether it becomes a door at once (`promote`), in any combination.
 
 ```python
-store.put(content, embedding, seed_term=True, *, metadata=None, occurred_at=None, within=None, promote=False) -> str
+store.put(content, embedding, seed_term=None, *, metadata=None, occurred_at=None, within=None, promote=False) -> str
 ```
 
 **Parameters**
@@ -395,7 +395,7 @@ store.put(content, embedding, seed_term=True, *, metadata=None, occurred_at=None
 |---|---|---|---|---|
 | `content` | `bytes \| str` | yes | -- | Content; a `str` is stored as UTF-8. |
 | `embedding` | `list[float]` | yes | -- | Embedding vector; length must equal the store dimension. |
-| `seed_term` | `bool` | no | `True` | `False` takes the raw-cosine parent for this frame (see `tuning`). |
+| `seed_term` | `bool` | no | `None` | Deprecated and ignored: the seed term is removed; a frame's parent is chosen by cosine alone. |
 | `metadata` | `dict \| str \| None` | no | `None` | Metadata object, or its JSON text. Anything but a JSON object is an error. |
 | `occurred_at` | `int \| datetime \| None` | no | `None` | When the content happened (microseconds since the epoch, or an aware datetime). A claim, bound into the frame's watermark. `None` leaves the frame on its commit time. |
 | `within` | `str \| None` | no | `None` | Place the frame inside this region: a frame ID or a seed label. Its similarity edges stay global, so ordinary search still reaches it. |
@@ -412,20 +412,20 @@ emb = store.encode("the cat sat on the mat")
 fid = store.put(b"the cat sat on the mat", emb)
 ```
 
-### `store.put_batch_incremental(items, seed_term=True)`
+### `store.put_batch_incremental(items, seed_term=None)`
 
-Bulk ingest. Each item carries the options `put` takes (metadata, event time, region, seed term, promotion) and is placed against the live store, so an item may attach to an earlier item of the same batch and the result is identical to calling `put` in a loop at a fraction of the cost. Insertion order shapes the tree, so order the batch meaningfully. Every item is checked before the first is committed; a batch that stops partway reports the frames it committed. The store stays buffered until it is synced or closed.
+Bulk ingest. Each item carries the options `put` takes (metadata, event time, region, promotion) and is placed against the live store, so an item may attach to an earlier item of the same batch and the result is identical to calling `put` in a loop at a fraction of the cost. Insertion order shapes the tree, so order the batch meaningfully. Every item is checked before the first is committed; a batch that stops partway reports the frames it committed. The store stays buffered until it is synced or closed.
 
 ```python
-store.put_batch_incremental(items, seed_term=True) -> list[str]
+store.put_batch_incremental(items, seed_term=None) -> list[str]
 ```
 
 **Parameters**
 
 | Name | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `items` | `list` | yes | -- | Items: `(content, embedding)`, `(content, embedding, metadata)`, or mappings with `content`, `embedding` and optional `metadata`, `occurred_at`, `within`, `seed_term`, `promote`. |
-| `seed_term` | `bool` | no | `True` | `False` takes raw-cosine parents for every item that does not set its own. |
+| `items` | `list` | yes | -- | Items: `(content, embedding)`, `(content, embedding, metadata)`, or mappings with `content`, `embedding` and optional `metadata`, `occurred_at`, `within`, `promote`. |
+| `seed_term` | `bool` | no | `None` | Deprecated and ignored: the seed term is removed; a frame's parent is chosen by cosine alone. |
 
 **Returns:** `list[str]` — frame IDs, one per item.
 
@@ -490,12 +490,12 @@ store.markers(kind) -> list[tuple[str, str]]
 
 ## Search
 
-### `store.search(query, top_k=10, tau=None, *, include_superseded=False, occurred=None, committed=None, basis="or_committed", order="relevance", within=None, warp=None, trace=False, max_visits=None, beam=None)`
+### `store.search(query, top_k=10, tau=None, *, include_superseded=False, occurred=None, committed=None, basis="or_committed", order="relevance", within=None, warp=None, trace=False, max_visits=None, beam=None, confined=False, door_mediated=False)`
 
-Search for the frames that best answer a query: a query vector, or text encoded with the store's model. Options limit which frames may fill a result slot (superseded frames, a window on when the content happened, a window on when it was committed, a region), warp the query, order the selected hits, and return the visits made. A `committed` window's end reads the store as it stood then.
+Search for the frames that best answer a query: a query vector, or text encoded with the store's model. Options limit which frames may fill a result slot (superseded frames, a window on when the content happened, a window on when it was committed, a region), warp the query, choose how results are reached and ranked, order the selected hits, and return the visits made. A `committed` window's end reads the store as it stood then.
 
 ```python
-store.search(query, top_k=10, tau=None, *, include_superseded=False, occurred=None, committed=None, basis="or_committed", order="relevance", within=None, warp=None, trace=False, max_visits=None, beam=None) -> list[Hit]
+store.search(query, top_k=10, tau=None, *, include_superseded=False, occurred=None, committed=None, basis="or_committed", order="relevance", within=None, warp=None, trace=False, max_visits=None, beam=None, confined=False, door_mediated=False) -> list[Hit]
 ```
 
 **Parameters**
@@ -515,6 +515,8 @@ store.search(query, top_k=10, tau=None, *, include_superseded=False, occurred=No
 | `trace` | `bool` | no | `False` | Return a SearchResult with the visits made. |
 | `max_visits` | `int \| None` | no | `None` | Visit budget for this search; `None` uses the store's tuning. |
 | `beam` | `int \| None` | no | `None` | Walk width for this search; `None` uses the store's tuning. |
+| `confined` | `bool` | no | `False` | Restrict results to the query's own structural region: frames that consistently belong with it, not merely those nearby. |
+| `door_mediated` | `bool` | no | `False` | Rank by shared structural role rather than surface similarity. |
 
 **Returns:** `list[Hit]` — each with .frame_id, .score, .timestamp, .occurred_at; a SearchResult (.hits, .trace, .visits) when `trace` is set.
 
@@ -2059,12 +2061,12 @@ store.genesis_attestation() -> str | None
 
 **Raises:** `RuntimeError` if the store is closed.
 
-### `seraph.migrate_store(src_path, dst_path, config=None, seed_data=[], seed_term=True)`
+### `seraph.migrate_store(src_path, dst_path, config=None, seed_data=[], seed_term=None)`
 
 Rebuild a store into a fresh one at `dst_path`: every frame is re-committed with its identity intact (id, content, embedding, metadata, status references) and its parent chosen against the live destination, so references by id stay valid. Use it to correct an old topology or to carry a store to the current format or another `vector_precision` (`config`). Each source frame's commit time becomes its event time, so the rebuilt store's reads answer about its history; seeds in `seed_data` are created before the first frame. Watermarks are recomputed; the destination verifies.
 
 ```python
-seraph.migrate_store(src_path, dst_path, config=None, seed_data=[], seed_term=True) -> dict[str, int]
+seraph.migrate_store(src_path, dst_path, config=None, seed_data=[], seed_term=None) -> dict[str, int]
 ```
 
 **Parameters**
@@ -2075,7 +2077,7 @@ seraph.migrate_store(src_path, dst_path, config=None, seed_data=[], seed_term=Tr
 | `dst_path` | `str \| PathLike` | yes | -- | Destination `.sfg` path. Created fresh. |
 | `config` | `StoreConfig \| None` | no | `None` | Destination configuration (its `vector_precision` re-cuts the store). `None` inherits the source's at the current format version. |
 | `seed_data` | `list[tuple[str, list[float]]]` | no | `[]` | (label, embedding) pairs created as seeds on the destination before any frame is migrated. Not counted in the returned report. |
-| `seed_term` | `bool` | no | `True` | `False` takes raw-cosine parents for the whole migration. |
+| `seed_term` | `bool` | no | `None` | Deprecated and ignored: the seed term is removed; a frame's parent is chosen by cosine alone. |
 
 **Returns:** `dict[str, int]` — keys content, seeds, sentinels, superseded, redirects, skipped, on_genesis.
 
@@ -2281,7 +2283,7 @@ store.encode_batch(texts) -> list[list[float]]
 
 ### `store.quantize_query(embedding)`
 
-The query vector exactly as the store scores it: the embedding after a round trip through the store's vector precision. Use it to reproduce scores outside the engine.
+A vector as the store would hold it: the embedding after a round trip through the store's vector precision. Use it to see what a frame's stored vector will be.
 
 ```python
 store.quantize_query(embedding) -> list[float]

@@ -170,7 +170,7 @@ pub fn create_encrypted( path: impl AsRef<Path>, config: Option<StoreConfig>, pa
 
 ### `Store::put_with`
 
-Ingest content with a pre-computed embedding. Options set its metadata, when the content happened (`occurred_at`), a region to place it in (`within`), whether the seed term chooses its parent, and whether it becomes a door at once (`promote`), in any combination.
+Ingest content with a pre-computed embedding. Options set its metadata, when the content happened (`occurred_at`), a region to place it in (`within`), and whether it becomes a door at once (`promote`), in any combination.
 
 ```rust
 pub fn put_with(&mut self, content: &[u8], embedding: &[f32], options: &PutOptions) -> Result<String, Error>
@@ -186,7 +186,7 @@ pub fn put(&mut self, content: &[u8], embedding: &[f32]) -> Result<String, Error
 
 ### `Store::put_batch`
 
-Bulk ingest. Each item carries the options `put` takes (metadata, event time, region, seed term, promotion) and is placed against the live store, so an item may attach to an earlier item of the same batch and the result is identical to calling `put` in a loop at a fraction of the cost. Insertion order shapes the tree, so order the batch meaningfully. Every item is checked before the first is committed; a batch that stops partway reports the frames it committed. The store stays buffered until it is synced or closed.
+Bulk ingest. Each item carries the options `put` takes (metadata, event time, region, promotion) and is placed against the live store, so an item may attach to an earlier item of the same batch and the result is identical to calling `put` in a loop at a fraction of the cost. Insertion order shapes the tree, so order the batch meaningfully. Every item is checked before the first is committed; a batch that stops partway reports the frames it committed. The store stays buffered until it is synced or closed.
 
 ```rust
 pub fn put_batch(&mut self, items: &[PutItem]) -> Result<Vec<String>, Error>
@@ -230,7 +230,7 @@ pub fn markers_json(&self, kind: &str) -> Option<String>
 
 ### `Store::search_with`
 
-Search for the frames that best answer a query: a query vector, or text encoded with the store's model. Options limit which frames may fill a result slot (superseded frames, a window on when the content happened, a window on when it was committed, a region), warp the query, order the selected hits, and return the visits made. A `committed` window's end reads the store as it stood then.
+Search for the frames that best answer a query: a query vector, or text encoded with the store's model. Options limit which frames may fill a result slot (superseded frames, a window on when the content happened, a window on when it was committed, a region), warp the query, choose how results are reached and ranked, order the selected hits, and return the visits made. A `committed` window's end reads the store as it stood then.
 
 ```rust
 pub fn search_with(&self, query: &[f32], options: &SearchOptions) -> Result<SearchOutcome, Error>
@@ -386,7 +386,7 @@ pub fn get_embedding_into(&self, frame_id: &str, buf: &mut [f32]) -> Result<Opti
 
 ### `Store::quantize_query`
 
-The query vector exactly as the store scores it: the embedding after a round trip through the store's vector precision. Use it to reproduce scores outside the engine.
+A vector as the store would hold it: the embedding after a round trip through the store's vector precision. Use it to see what a frame's stored vector will be.
 
 ```rust
 pub fn quantize_query(&self, embedding: &[f32]) -> Result<Vec<f32>, Error>

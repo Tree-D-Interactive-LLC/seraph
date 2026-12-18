@@ -433,7 +433,7 @@ store.put_batch_incremental(items, seed_term=None) -> list[str]
 
 ### `store.supersede(frame_id)`
 
-Soft-forget a single frame: flips its status to Superseded in place. Creates no new frame and no redirect, and does not reparent children.
+Soft-forget a single frame: it no longer fills a search result, and stays in place as a link, so the frames under it are still reached and the routes through it still hold. Creates no new frame and no redirect, and does not reparent children.
 
 ```python
 store.supersede(frame_id) -> str
@@ -1078,7 +1078,7 @@ store.path(from_id, to_id) -> list[Frame]
 
 ### `store.chain(a, b, include_superseded=False, *, forward=False, warp=None, fit=None, as_of=None)`
 
-The shortest route between two endpoints over committed edges, each step weighted by how similar its two frames are. Each end is a frame ID or a query vector, which stands for the frames that fit it best. With `forward`, every step runs forward in record order: how the start led to the end. For a frame's own ancestry use `lineage`.
+The shortest route between two endpoints over committed edges, each step weighted by how similar its two frames are. Each end is a frame ID or a query vector, which stands for the frames that fit it best. With `forward`, every step runs forward in record order: how the start led to the end. A route passes through a superseded frame and lists it in `superseded`. For a frame's own ancestry use `lineage`.
 
 ```python
 store.chain(a, b, include_superseded=False, *, forward=False, warp=None, fit=None, as_of=None) -> Chain
@@ -1090,19 +1090,19 @@ store.chain(a, b, include_superseded=False, *, forward=False, warp=None, fit=Non
 |---|---|---|---|---|
 | `a` | `str \| list[float]` | yes | -- | Start: a frame ID or a query vector. |
 | `b` | `str \| list[float]` | yes | -- | End: a frame ID or a query vector. |
-| `include_superseded` | `bool` | no | `False` | Let superseded frames be endpoints and steps. |
+| `include_superseded` | `bool` | no | `False` | Let a superseded frame stand for a query endpoint. |
 | `forward` | `bool` | no | `False` | Every step forward in record order (the start must precede the end). |
 | `warp` | `WarpSpec \| None` | no | `None` | Warp applied to query endpoints. |
 | `fit` | `tuple[int, float] \| None` | no | `None` | `(top_k, tau)`: the search results that may stand for a query endpoint. `None` takes the nearest frame for a route and the best-fitting pair of the top 10 at 0.5 for a forward route. |
 | `as_of` | `int \| datetime \| None` | no | `None` | Read the record as it stood at this commit time: frames committed later are neither endpoints nor steps. |
 
-**Returns:** `Chain`.
+**Returns:** `Chain` — `.superseded` lists the route's frames that are superseded.
 
 **Raises:** `RuntimeError` if the store is closed.
 
 ### `store.provenance(frame_id, tau=None, include_superseded=False, *, warp=None, as_of=None)`
 
-What `frame_id` was built on: a route back in record order through the frames it attached to when it was committed (its parent and the similarity neighbours it chose), stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken.
+What `frame_id` was built on: a route back in record order through the frames it attached to when it was committed (its parent and the similarity neighbours it chose), stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken. A superseded frame is still a step, listed in `superseded`.
 
 ```python
 store.provenance(frame_id, tau=None, include_superseded=False, *, warp=None, as_of=None) -> Chain
@@ -1114,17 +1114,17 @@ store.provenance(frame_id, tau=None, include_superseded=False, *, warp=None, as_
 |---|---|---|---|---|
 | `frame_id` | `str` | yes | -- | Start frame. |
 | `tau` | `float \| str \| None` | no | `None` | Stop floor: a float or a tau name; `None` for the frame's own background. |
-| `include_superseded` | `bool` | no | `False` | Let superseded frames be steps. |
+| `include_superseded` | `bool` | no | `False` | Kept for compatibility; has no effect. |
 | `warp` | `WarpSpec \| None` | no | `None` | Steers which strand is followed; a step may not move against it. |
 | `as_of` | `int \| datetime \| None` | no | `None` | Read the record as it stood at this commit time: later frames are not steps. |
 
-**Returns:** `Chain` — start frame first.
+**Returns:** `Chain` — start frame first; `.superseded` lists the steps that are superseded.
 
 **Raises:** `RuntimeError` if the store is closed.
 
 ### `store.influence(frame_id, tau=None, include_superseded=False, *, warp=None, as_of=None)`
 
-What was built on `frame_id`: a route forward in record order through the frames that attached to it when they were committed, stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken.
+What was built on `frame_id`: a route forward in record order through the frames that attached to it when they were committed, stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken. A superseded frame is still a step, listed in `superseded`.
 
 ```python
 store.influence(frame_id, tau=None, include_superseded=False, *, warp=None, as_of=None) -> Chain
@@ -1136,17 +1136,17 @@ store.influence(frame_id, tau=None, include_superseded=False, *, warp=None, as_o
 |---|---|---|---|---|
 | `frame_id` | `str` | yes | -- | Start frame. |
 | `tau` | `float \| str \| None` | no | `None` | Stop floor: a float or a tau name; `None` for the frame's own background. |
-| `include_superseded` | `bool` | no | `False` | Let superseded frames be steps. |
+| `include_superseded` | `bool` | no | `False` | Kept for compatibility; has no effect. |
 | `warp` | `WarpSpec \| None` | no | `None` | Steers which strand is followed; a step may not move against it. |
 | `as_of` | `int \| datetime \| None` | no | `None` | Read the record as it stood at this commit time: later frames are not steps. |
 
-**Returns:** `Chain` — start frame first.
+**Returns:** `Chain` — start frame first; `.superseded` lists the steps that are superseded.
 
 **Raises:** `RuntimeError` if the store is closed.
 
 ### `store.connections(from_id, to_id, max_routes=5, forward=False, include_superseded=False, *, as_of=None)`
 
-The distinct ways two frames connect: up to `max_routes` routes over committed edges that share no interior frames, shortest first, each with its bridge frame (the interior frame closest to both ends). With `forward`, every route runs forward in record order: the ways `from_id` led to `to_id`.
+The distinct ways two frames connect: up to `max_routes` routes over committed edges that share no interior frames, shortest first, each with its bridge frame (the interior frame closest to both ends). With `forward`, every route runs forward in record order: the ways `from_id` led to `to_id`. A route passes through a superseded frame and lists it in its chain's `superseded`.
 
 ```python
 store.connections(from_id, to_id, max_routes=5, forward=False, include_superseded=False, *, as_of=None) -> list[Connection]
@@ -1160,7 +1160,7 @@ store.connections(from_id, to_id, max_routes=5, forward=False, include_supersede
 | `to_id` | `str` | yes | -- | End frame. |
 | `max_routes` | `int` | no | `5` | Most routes returned. |
 | `forward` | `bool` | no | `False` | Routes forward in record order only (`from_id` must precede `to_id`). |
-| `include_superseded` | `bool` | no | `False` | Let superseded frames be steps. |
+| `include_superseded` | `bool` | no | `False` | Kept for compatibility; has no effect. |
 | `as_of` | `int \| datetime \| None` | no | `None` | Read the record as it stood at this commit time. |
 
 **Returns:** `list[Connection]` — empty when the frames are not joined.
@@ -1180,11 +1180,11 @@ store.chain_to(query, *, include_superseded=False, warp=None, as_of=None) -> Cha
 | Name | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `query` | `list[float]` | yes | -- | Query vector. |
-| `include_superseded` | `bool` | no | `False` | Let superseded frames be the end and steps. |
+| `include_superseded` | `bool` | no | `False` | Let a superseded frame be the end. |
 | `warp` | `WarpSpec \| None` | no | `None` | Warp applied to the query. |
 | `as_of` | `int \| datetime \| None` | no | `None` | Read the record as it stood at this commit time, through the doors of that moment. |
 
-**Returns:** `Chain`.
+**Returns:** `Chain` — `.superseded` lists the route's frames that are superseded.
 
 **Raises:** `RuntimeError` if the store is closed.
 
@@ -2442,7 +2442,7 @@ All types below are registered PyO3 classes (verified against `py.rs` getters).
 | `TraceEntry` | `.frame_id`, `.depth`, `.score`, `.visit_order`, `.source`, `.parent_id` |
 | `History` | `.hits` (list of `HistoryHit`, oldest first), `.anchors` (search hits that chose the trees), `.doors` (the frames the lineages were entered at), `.visits` |
 | `HistoryHit` | `.frame_id`, `.score` (raw cosine), `.timestamp` (commit time, us since epoch), `.depth` (steps from its door), `.path` (route from the door, door first) |
-| `Chain` | `.frames`, `.frame_ids`, `.primitive`, `.segments`, `.coherence`, `.reached` (`False` when no route was found within the visit budget; the path then ends at the nearest frame reached); `.primitive` is `"geodesic"` (`"geodesic_forward"` for a forward chain) |
+| `Chain` | `.frames`, `.frame_ids`, `.primitive`, `.segments`, `.coherence`, `.reached` (`False` when no route was found within the visit budget; the path then ends at the nearest frame reached), `.superseded` (the route's frames that are superseded, in route order); `.primitive` is `"geodesic"` (`"geodesic_forward"` for a forward chain) |
 | `Segment` | `.frames`, `.frame_ids`, `.primitive`, `.transition_reason` |
 | `ChainCoherence` | `.mean_gradient`, `.min_gradient`, `.fragmentation_events`, `.pass_strict`, `.pass_loose`, `.stretch` (route length over the direct distance between its ends; 1 = direct) |
 | `StoreConfig` | (constructor fields above; all readable/writable) |

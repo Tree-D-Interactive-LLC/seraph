@@ -1573,7 +1573,7 @@ seraph_string_free(json);
 
 ### `seraph_chain`
 
-The shortest route between two endpoints over committed edges, each step weighted by how similar its two frames are. Each end is a frame ID or a query vector, which stands for the frames that fit it best. With `forward`, every step runs forward in record order: how the start led to the end. For a frame's own ancestry use `lineage`.
+The shortest route between two endpoints over committed edges, each step weighted by how similar its two frames are. Each end is a frame ID or a query vector, which stands for the frames that fit it best. With `forward`, every step runs forward in record order: how the start led to the end. A route passes through a superseded frame and lists it in `superseded`. For a frame's own ancestry use `lineage`.
 
 ```c
 int seraph_chain(
@@ -1601,7 +1601,7 @@ int seraph_chain(
 
 ### `seraph_provenance`
 
-What `frame_id` was built on: a route back in record order through the frames it attached to when it was committed (its parent and the similarity neighbours it chose), stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken.
+What `frame_id` was built on: a route back in record order through the frames it attached to when it was committed (its parent and the similarity neighbours it chose), stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken. A superseded frame is still a step, listed in `superseded`.
 
 ```c
 int seraph_provenance(
@@ -1627,7 +1627,7 @@ int seraph_provenance(
 
 ### `seraph_influence`
 
-What was built on `frame_id`: a route forward in record order through the frames that attached to it when they were committed, stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken.
+What was built on `frame_id`: a route forward in record order through the frames that attached to it when they were committed, stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken. A superseded frame is still a step, listed in `superseded`.
 
 ```c
 int seraph_influence(
@@ -1653,7 +1653,7 @@ int seraph_influence(
 
 ### `seraph_connections`
 
-The distinct ways two frames connect: up to `max_routes` routes over committed edges that share no interior frames, shortest first, each with its bridge frame (the interior frame closest to both ends). With `forward`, every route runs forward in record order: the ways `from_id` led to `to_id`.
+The distinct ways two frames connect: up to `max_routes` routes over committed edges that share no interior frames, shortest first, each with its bridge frame (the interior frame closest to both ends). With `forward`, every route runs forward in record order: the ways `from_id` led to `to_id`. A route passes through a superseded frame and lists it in its chain's `superseded`.
 
 ```c
 int seraph_connections(
@@ -2375,7 +2375,7 @@ seraph_string_free(report);
 
 ### `seraph_store_supersede`
 
-Soft-forget a single frame: flips its status to Superseded in place. Creates no new frame and no redirect, and does not reparent children.
+Soft-forget a single frame: it no longer fills a search result, and stays in place as a link, so the frames under it are still reached and the routes through it still hold. Creates no new frame and no redirect, and does not reparent children.
 
 ```c
 char* seraph_store_supersede(void* handle, const char* frame_id);

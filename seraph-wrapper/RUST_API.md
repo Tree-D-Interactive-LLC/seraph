@@ -570,7 +570,7 @@ pub fn subtrees_json(&self, min_size: usize) -> Result<String, Error>
 
 ### `Store::chain_with`
 
-The shortest route between two endpoints over committed edges, each step weighted by how similar its two frames are. Each end is a frame ID or a query vector, which stands for the frames that fit it best. With `forward`, every step runs forward in record order: how the start led to the end. For a frame's own ancestry use `lineage`.
+The shortest route between two endpoints over committed edges, each step weighted by how similar its two frames are. Each end is a frame ID or a query vector, which stands for the frames that fit it best. With `forward`, every step runs forward in record order: how the start led to the end. A route passes through a superseded frame and lists it in `superseded`. For a frame's own ancestry use `lineage`.
 
 ```rust
 pub fn chain_with(&self, from: Endpoint, to: Endpoint, options: &RouteOptions) -> Result<ChainResult, Error>
@@ -578,7 +578,7 @@ pub fn chain_with(&self, from: Endpoint, to: Endpoint, options: &RouteOptions) -
 
 ### `Store::provenance_with`
 
-What `frame_id` was built on: a route back in record order through the frames it attached to when it was committed (its parent and the similarity neighbours it chose), stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken.
+What `frame_id` was built on: a route back in record order through the frames it attached to when it was committed (its parent and the similarity neighbours it chose), stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken. A superseded frame is still a step, listed in `superseded`.
 
 ```rust
 pub fn provenance_with(&self, frame_id: &str, options: &StrandOptions) -> Result<ChainResult, Error>
@@ -586,7 +586,7 @@ pub fn provenance_with(&self, frame_id: &str, options: &StrandOptions) -> Result
 
 ### `Store::influence_with`
 
-What was built on `frame_id`: a route forward in record order through the frames that attached to it when they were committed, stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken.
+What was built on `frame_id`: a route forward in record order through the frames that attached to it when they were committed, stopping when the next step is no more related than the frame's own background. A warp steers which strand is followed; `as_of` reads the record as it stood. `reached` is `True` when at least one step was taken. A superseded frame is still a step, listed in `superseded`.
 
 ```rust
 pub fn influence_with(&self, frame_id: &str, options: &StrandOptions) -> Result<ChainResult, Error>
@@ -594,7 +594,7 @@ pub fn influence_with(&self, frame_id: &str, options: &StrandOptions) -> Result<
 
 ### `Store::connections_with`
 
-The distinct ways two frames connect: up to `max_routes` routes over committed edges that share no interior frames, shortest first, each with its bridge frame (the interior frame closest to both ends). With `forward`, every route runs forward in record order: the ways `from_id` led to `to_id`.
+The distinct ways two frames connect: up to `max_routes` routes over committed edges that share no interior frames, shortest first, each with its bridge frame (the interior frame closest to both ends). With `forward`, every route runs forward in record order: the ways `from_id` led to `to_id`. A route passes through a superseded frame and lists it in its chain's `superseded`.
 
 ```rust
 pub fn connections_with( &self, from: Endpoint, to: Endpoint, options: &RouteOptions, max_routes: usize, ) -> Result<Vec<Connection>, Error>
@@ -838,7 +838,7 @@ pub fn merge_candidates_json(&self, tau: f32) -> Option<String>
 
 ### `Store::supersede`
 
-Soft-forget a single frame: flips its status to Superseded in place. Creates no new frame and no redirect, and does not reparent children.
+Soft-forget a single frame: it no longer fills a search result, and stays in place as a link, so the frames under it are still reached and the routes through it still hold. Creates no new frame and no redirect, and does not reparent children.
 
 ```rust
 pub fn supersede(&mut self, frame_id: &str) -> Result<String, Error>

@@ -3847,6 +3847,8 @@ pub struct ChainResult {
     pub primitive: String,
     /// False when the search exhausted its budget before the target.
     pub reached: bool,
+    /// The frames of the route that are superseded, in route order.
+    pub superseded: Vec<String>,
     pub coherence: ChainCoherence,
 }
 
@@ -3932,6 +3934,7 @@ impl ChainResult {
             frame_ids: j_strings(v, "frame_ids")?,
             primitive: j_str(v, "primitive")?,
             reached: j_bool(v, "reached")?,
+            superseded: if v.get("superseded").is_some() { j_strings(v, "superseded")? } else { Vec::new() },
             coherence: ChainCoherence {
                 mean_gradient: j_f32(c, "mean_gradient"),
                 min_gradient: j_f32(c, "min_gradient"),
